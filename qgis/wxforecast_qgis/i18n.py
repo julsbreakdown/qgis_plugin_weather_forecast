@@ -1,3 +1,5 @@
+LANGUAGE_SETTING = "wxforecast/language"
+
 FRENCH = {
     "Weather Forecast needs extra Python packages: {packages}. Install them with the qpip plugin "
     'or with pip, see <a href="{url}">the installation guide</a>.': (
@@ -156,7 +158,12 @@ def translate(text: str, locale: str) -> str:
     return FRENCH.get(text, text) if locale.startswith("fr") else text
 
 
-def tr(text: str) -> str:
-    from qgis.core import QgsApplication
+def effective_locale(setting: str, qgis_locale: str) -> str:
+    return setting or qgis_locale
 
-    return translate(text, QgsApplication.locale())
+
+def tr(text: str) -> str:
+    from qgis.core import QgsApplication, QgsSettings
+
+    setting = QgsSettings().value(LANGUAGE_SETTING, "", type=str)
+    return translate(text, effective_locale(setting, QgsApplication.locale()))

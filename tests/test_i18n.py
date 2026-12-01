@@ -41,3 +41,10 @@ def test_translate_by_locale():
     assert i18n.translate("Weather forecast", "fr") == "Prévisions météo"
     assert i18n.translate("Weather forecast", "en_US") == "Weather forecast"
     assert i18n.translate("Not in the dictionary", "fr") == "Not in the dictionary"
+
+
+def test_language_setting_overrides_the_qgis_locale():
+    assert i18n.effective_locale("", "fr_FR") == "fr_FR"
+    assert i18n.effective_locale("fr", "en_US") == "fr"
+    assert i18n.effective_locale("en", "fr_FR") == "en"
+    assert i18n.translate("Weather forecast", i18n.effective_locale("en", "fr_FR")) == "Weather forecast"
