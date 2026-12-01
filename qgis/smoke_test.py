@@ -24,6 +24,7 @@ from qgis.core import (
     QgsProcessingUtils,
     QgsRasterLayer,
     QgsRectangle,
+    QgsSettings,
     QgsSymbolLayer,
     QgsVectorLayer,
 )
@@ -35,6 +36,7 @@ sys.path.append("/usr/share/qgis/python/plugins")
 
 app = QgsApplication([], False)
 app.initQgis()
+QgsSettings().remove("wxforecast/styles")
 QLocale.setDefault(QLocale("en"))
 
 import processing  # noqa: E402
@@ -224,6 +226,27 @@ wxforecast.catalog.cache_clear = lambda: reloads.append(1)
 dock.reload_button.click()
 wait(lambda: dock.catalog_task is None)
 assert reloads == [1] and dock.model_combo.count() == 1, "reload clears the library catalog cache"
+assert [dock.tabs.tabText(i) for i in range(dock.tabs.count())] == ["Forecast", "Settings"]
+rows = dock.settings.checks_widget
+assert dock.tabs.currentIndex() == 0, "all checks pass in the smoke environment"
+assert dock.styles_widget is dock.settings.styles_widget
+picked = []
+dock.settings.default_model_changed.connect(picked.append)
+dock.settings.model_combo.setCurrentIndex(-1)
+dock.settings.model_combo.setCurrentIndex(dock.settings.model_combo.findData("m"))
+assert picked == ["m"] and dock.model_combo.currentData() == "m"
+assert QgsSettings().value("wxforecast/default_model") == "m"
+QgsSettings().setValue("wxforecast/default_model", "gone_model")
+dock.reload_button.click()
+wait(lambda: dock.catalog_task is None)
+assert dock.model_combo.currentText() == "Model M", "an unknown saved model falls back"
+from wxforecast_qgis import settings_tab  # noqa: E402
+
+failing = settings_tab.SettingsTab([settings_tab.Check("zarr", False, "2.18.0", "too_old")])
+assert "2.18.0" in " ".join(label.text() for label in failing.findChildren(settings_tab.QLabel))
+failing.checks_widget.copy_button.click()
+assert "ERROR zarr" in QgsApplication.clipboard().text()
+QgsSettings().setValue("wxforecast/default_model", "")
 
 
 def run_dock_fetch():

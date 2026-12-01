@@ -150,6 +150,23 @@ FRENCH = {
         "Environ {count} tuiles par échéance ; la limite porte sur toutes les échéances, "
         "vérifiée après la récupération"
     ),
+    "Settings": "Paramètres",
+    "Requirements not met: {names}. See the Settings tab.": (
+        "Prérequis non satisfaits : {names}. Voir l'onglet Paramètres."
+    ),
+    "Install or upgrade it with the qpip plugin or with pip.": (
+        "Installez-le ou mettez-le à jour avec l'extension qpip ou avec pip."
+    ),
+    'See <a href="{url}">the troubleshooting guide</a>.': ('Voir <a href="{url}">le guide de dépannage</a>.'),
+    "Copy report": "Copier le rapport",
+    "Model selected when the catalog loads": "Modèle sélectionné au chargement du catalogue",
+    "Auto (QGIS language)": "Auto (langue de QGIS)",
+    "Applies after a plugin reload or a QGIS restart": (
+        "S'applique après un rechargement de l'extension ou un redémarrage de QGIS"
+    ),
+    "Default model": "Modèle par défaut",
+    "Language": "Langue",
+    "Requirements": "Prérequis",
     "Wrote {path}": "Écrit : {path}",
 }
 
