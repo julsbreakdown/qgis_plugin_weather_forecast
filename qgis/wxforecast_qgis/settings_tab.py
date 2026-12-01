@@ -19,7 +19,6 @@ from qgis.PyQt.QtWidgets import (
 
 from .checks import Check, report
 from .i18n import LANGUAGE_SETTING, tr
-from .style import styles_path
 
 MODEL_SETTING = "wxforecast/default_model"
 TROUBLESHOOTING_URL = (
@@ -99,7 +98,6 @@ class SettingsTab(QWidget):
         super().__init__()
         self.styles_widget = QgsFileWidget()
         self.styles_widget.setFilter("Styles (*.toml)")
-        self.styles_widget.setFilePath(styles_path() or "")
         self.styles_widget.setToolTip(tr("Style override file (TOML); empty: the library defaults"))
         self.styles_button = QToolButton()
         self.styles_button.setIcon(QgsApplication.getThemeIcon("mActionRefresh.svg"))
@@ -138,12 +136,15 @@ class SettingsTab(QWidget):
         layout.addWidget(box)
         layout.addStretch()
 
-    def set_models(self, models: dict[str, str]) -> None:
+    def set_models(self, models: dict[str, str], fallback: str = "") -> None:
         self.model_combo.blockSignals(True)
         self.model_combo.clear()
         for model_id, title in models.items():
             self.model_combo.addItem(title, model_id)
-        self.model_combo.setCurrentIndex(max(self.model_combo.findData(default_model("")), 0))
+        index = self.model_combo.findData(default_model(fallback))
+        if index < 0:
+            index = max(self.model_combo.findData(fallback), 0)
+        self.model_combo.setCurrentIndex(index)
         self.model_combo.blockSignals(False)
         self.model_combo.setEnabled(bool(models))
 

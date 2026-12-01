@@ -5,6 +5,7 @@ Uses the real wxforecast library; only the catalog and the network read are fake
 """
 
 import json
+import os
 import sys
 import tempfile
 import time
@@ -34,9 +35,9 @@ from qgis.PyQt.QtGui import QColor
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.append("/usr/share/qgis/python/plugins")
 
+os.environ["QGIS_CUSTOM_CONFIG_PATH"] = tempfile.mkdtemp(prefix="wxforecast_smoke_config_")
 app = QgsApplication([], False)
 app.initQgis()
-QgsSettings().remove("wxforecast/styles")
 QLocale.setDefault(QLocale("en"))
 
 import processing  # noqa: E402
@@ -230,23 +231,45 @@ assert [dock.tabs.tabText(i) for i in range(dock.tabs.count())] == ["Forecast", 
 rows = dock.settings.checks_widget
 assert dock.tabs.currentIndex() == 0, "all checks pass in the smoke environment"
 assert dock.styles_widget is dock.settings.styles_widget
-picked = []
-dock.settings.default_model_changed.connect(picked.append)
-dock.settings.model_combo.setCurrentIndex(-1)
-dock.settings.model_combo.setCurrentIndex(dock.settings.model_combo.findData("m"))
-assert picked == ["m"] and dock.model_combo.currentData() == "m"
-assert QgsSettings().value("wxforecast/default_model") == "m"
+other_model = wxforecast.catalog.Model(
+    "other", "Model O", "https://example.invalid", (), {"temperature_2m": variables["temperature_2m"]}
+)
+gfs_model = wxforecast.catalog.Model(
+    dock_module.DEFAULT_MODEL, "Model GFS", "https://example.invalid", (), variables
+)
+catalog = {"m": model, "other": other_model, gfs_model.id: gfs_model}
+wxforecast.list_models = lambda: list(catalog)
+wxforecast.model = lambda model_id: catalog[model_id]
+
+
+def reload_dock_catalog():
+    dock.reload_button.click()
+    wait(lambda: dock.catalog_task is None)
+
+
+reload_dock_catalog()
+assert dock.model_combo.currentData() == dock_module.DEFAULT_MODEL, "no saved model: the library default"
 QgsSettings().setValue("wxforecast/default_model", "gone_model")
-dock.reload_button.click()
-wait(lambda: dock.catalog_task is None)
-assert dock.model_combo.currentText() == "Model M", "an unknown saved model falls back"
+reload_dock_catalog()
+assert dock.model_combo.currentData() == dock_module.DEFAULT_MODEL, "an unknown saved model falls back"
+assert dock.settings.model_combo.currentData() == dock_module.DEFAULT_MODEL
+dock.settings.model_combo.setCurrentIndex(dock.settings.model_combo.findData("other"))
+assert QgsSettings().value("wxforecast/default_model") == "other"
+assert dock.model_combo.currentData() == "other", "the Forecast tab follows the Settings tab"
+assert dock.variable_combo.count() == 1, "variables are refilled for the new model"
+dock.settings.model_combo.setCurrentIndex(dock.settings.model_combo.findData("m"))
+assert dock.model_combo.currentData() == "m" and dock.variable_combo.count() > 1
+reload_dock_catalog()
+assert dock.model_combo.currentData() == "m", "the saved model is selected at load"
+catalog = {"m": model}
+reload_dock_catalog()
+assert dock.model_combo.currentText() == "Model M", dock.status.text()
 from wxforecast_qgis import settings_tab  # noqa: E402
 
 failing = settings_tab.SettingsTab([settings_tab.Check("zarr", False, "2.18.0", "too_old")])
 assert "2.18.0" in " ".join(label.text() for label in failing.findChildren(settings_tab.QLabel))
 failing.checks_widget.copy_button.click()
 assert "ERROR zarr" in QgsApplication.clipboard().text()
-QgsSettings().setValue("wxforecast/default_model", "")
 
 
 def run_dock_fetch():

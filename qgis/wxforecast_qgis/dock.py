@@ -36,7 +36,7 @@ from .i18n import tr
 from .icons import kind_icon
 from .processing_provider import DEFAULT_MODEL, MAX_DAYS, MAX_EVERY_HOURS, MAX_LEAD_HOURS
 from .settings_tab import SettingsTab, default_model
-from .style import save_styles_path, styles_path, variable_kind  # noqa: F401
+from .style import save_styles_path, styles_path, variable_kind
 
 TAG = "Weather Forecast"
 ALGORITHM = "wxforecast:fetchforecast"
@@ -148,6 +148,7 @@ class ForecastDock(QgsDockWidget):
         checks_found = checks.run_all()
         self.settings = SettingsTab(checks_found)
         self.styles_widget = self.settings.styles_widget
+        self.styles_widget.setFilePath(styles_path() or "")
         self.styles_button = self.settings.styles_button
         self.tabs = QTabWidget()
         self.tabs.addTab(forecast_tab, tr("Forecast"))
@@ -263,7 +264,8 @@ class ForecastDock(QgsDockWidget):
         self.model_combo.setCurrentIndex(index)
         self.model_combo.blockSignals(False)
         self.settings.set_models(
-            {model_id: model.title or model_id for model_id, model in self.models.items()}
+            {model_id: model.title or model_id for model_id, model in self.models.items()},
+            DEFAULT_MODEL,
         )
         self._fill_variables()
         self._set_ready(bool(self.models))
