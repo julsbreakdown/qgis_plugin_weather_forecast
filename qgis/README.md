@@ -112,7 +112,10 @@ Check from the QGIS Python console:
 ```python
 from osgeo import gdal
 import numpy
-gdal.GetDriverByName("MEM").Create("", 4, 4, 1, gdal.GDT_Float32).GetRasterBand(1).WriteArray(numpy.zeros((4, 4), numpy.float32))
+
+gdal.GetDriverByName("MEM").Create("", 4, 4, 1, gdal.GDT_Float32).GetRasterBand(1).WriteArray(
+    numpy.zeros((4, 4), numpy.float32)
+)
 ```
 
 Fix: put those packages back on the version QGIS links (`ldd /usr/bin/qgis | grep gdal`), pin them,
