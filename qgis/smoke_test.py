@@ -41,7 +41,7 @@ app.initQgis()
 QLocale.setDefault(QLocale("en"))
 
 import processing  # noqa: E402
-import wxforecast_qgis  # noqa: E402, F401  (puts the library on sys.path)
+import wxforecast_qgis  # noqa: E402  (puts the library on sys.path)
 from processing.core.Processing import Processing  # noqa: E402
 from wxforecast_qgis import indicators, temporal  # noqa: E402
 from wxforecast_qgis.extent import to_bbox  # noqa: E402
@@ -660,6 +660,18 @@ dock.unload()
 
 project.addMapLayer(QgsVectorLayer("Point?crs=EPSG:4326", "basemap", "memory"))
 assert not dock_module.ForecastDock(iface).extent_widget.outputExtent().isNull(), "defaults to the canvas"
+
+from wxforecast_qgis.missing import MissingPackagesPlugin  # noqa: E402
+
+docks = []
+iface.addDockWidget = lambda area, widget: docks.append(widget)
+iface.removeDockWidget = docks.remove
+standin = MissingPackagesPlugin(iface, ["zarr"], wxforecast_qgis.HELP_URL)
+standin.initGui()
+standin.button.click()
+assert len(docks) == 1 and docks[0].findChild(settings_tab.ChecksWidget) is not None
+standin.unload()
+assert docks == []
 
 app.exitQgis()
 print("OK")

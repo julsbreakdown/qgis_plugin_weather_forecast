@@ -1,11 +1,14 @@
 LANGUAGE_SETTING = "wxforecast/language"
 
 FRENCH = {
-    "Weather Forecast needs extra Python packages: {packages}. Install them with the qpip plugin "
-    'or with pip, see <a href="{url}">the installation guide</a>.': (
-        "Weather Forecast a besoin de paquets Python supplémentaires : {packages}. Installez-les avec "
-        "l'extension qpip ou avec pip, voir <a href=\"{url}\">le guide d'installation</a>."
+    "Weather Forecast needs extra Python packages, missing or too old: {packages}. Install or "
+    'upgrade them with the qpip plugin or with pip, see <a href="{url}">the installation guide</a>.': (
+        "Weather Forecast a besoin de paquets Python supplémentaires, absents ou trop anciens : "
+        "{packages}. Installez-les ou mettez-les à jour avec l'extension qpip ou avec pip, voir "
+        '<a href="{url}">le guide d\'installation</a>.'
     ),
+    "Show requirements": "Afficher les prérequis",
+    "Weather forecast requirements": "Prérequis des prévisions météo",
     "&Weather Forecast": "&Prévisions météo",
     "Weather forecast": "Prévisions météo",
     "{variable}: calculated from {components}": "{variable} : calculée à partir de {components}",
