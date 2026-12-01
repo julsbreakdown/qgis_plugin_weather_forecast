@@ -27,7 +27,8 @@ Without qpip, install them yourself with the Python QGIS uses, then restart QGIS
 - macOS: `/Applications/QGIS.app/Contents/MacOS/bin/python3 -m pip install --user icechunk zarr pmtiles`
   (adjust the app name, e.g. `QGIS-LTR.app`)
 
-Until they are installed (or if one is too old), the plugin only shows a message saying what is missing, with a **Show requirements** button that opens the checks.
+Until they are installed (or if one is too old), the plugin only shows a message saying what is missing,
+with a **Show requirements** button that opens the checks.
 
 Development: link the checkout instead; the plugin then uses the project venv and `src/`:
 
@@ -66,15 +67,16 @@ do not show square pixels; off shows the model's grid. Flags and variables with 
 Processing: `SMOOTH`.
 
 Colours come from the library styles (`src/wxforecast/styles.toml`), so a layer looks like its PMTiles.
-The **Settings** tab's **Styles** picks an override TOML file and restyles the project's forecast layers. Clouds, rain and snow
-are transparent at 0, so the map shows through.
+The **Settings** tab's **Styles** picks an override TOML file and restyles the project's forecast layers.
+Clouds, rain and snow are transparent at 0, so the map shows through.
 
 The **Settings** tab also holds:
 
 - **Default model**: selected when the catalog loads; choosing it also switches the Forecast tab.
 - **Language**: Auto (QGIS language), English or Français; applies after a plugin reload or a QGIS restart.
 - **Requirements**: one row each for `icechunk`, `zarr`, `pmtiles` and a GDAL `WriteArray` test, with a hint
-  when one fails. **Copy report** puts the checks and the environment (QGIS, Python, GDAL, Qt, qpip) on the
+  when one fails. **Copy report** puts the checks and the environment (QGIS, Python, GDAL, Qt, qpip,
+  wxforecast location) on the
   clipboard, for a bug report. If a check fails when the panel opens, it starts on this tab.
 
 Layers and groups are tagged with their variable (custom properties `wxforecast/*`, saved in the project)

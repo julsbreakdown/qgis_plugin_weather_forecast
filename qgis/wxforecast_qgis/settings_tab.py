@@ -39,8 +39,8 @@ def environment() -> dict[str, str]:
         gdal_version = gdal.__version__
     except ImportError:
         gdal_version = "not importable"
-    qpip = "installed" if "qpip" in utils.available_plugins else "not installed"
-    if "qpip" in utils.available_plugins and "qpip" not in utils.plugins:
+    qpip = "installed" if "a00_qpip" in utils.available_plugins else "not installed"
+    if "a00_qpip" in utils.available_plugins and "a00_qpip" not in utils.plugins:
         qpip = "installed, not loaded"
     spec = find_spec("wxforecast")
     return {

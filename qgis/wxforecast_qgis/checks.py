@@ -25,7 +25,7 @@ def requirements(path: Path = REQUIREMENTS) -> list[tuple[str, str]]:
     for line in path.read_text().splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
-            name, minimum = line.split(">=")
+            name, _, minimum = line.partition(">=")
             found.append((name.strip(), minimum.strip()))
     return found
 
@@ -46,20 +46,22 @@ def package_checks(
                 results.append(Check(name, True, "unknown version", None))
             continue
         if parse_version(version) < parse_version(minimum):
-            results.append(Check(name, False, version, "too_old"))
+            results.append(Check(name, False, f"{version}, needs >= {minimum}", "too_old"))
         else:
             results.append(Check(name, True, version, None))
     return results
 
 
-def _probe_gdal() -> str:
+def _probe_gdal(write: Callable[[object, object], int] | None = None) -> str:
     import numpy
     from osgeo import gdal
 
     versions = f"osgeo {gdal.__version__}, libgdal {gdal.VersionInfo('RELEASE_NAME')}"
+    write = write or (lambda band, array: band.WriteArray(array))
     try:
         dataset = gdal.GetDriverByName("MEM").Create("", 4, 4, 1, gdal.GDT_Float32)
-        dataset.GetRasterBand(1).WriteArray(numpy.zeros((4, 4), numpy.float32))
+        if write(dataset.GetRasterBand(1), numpy.zeros((4, 4), numpy.float32)) != 0:
+            raise RuntimeError(gdal.GetLastErrorMsg())
     except Exception as error:
         raise RuntimeError(f"{versions}: {error}") from error
     return versions

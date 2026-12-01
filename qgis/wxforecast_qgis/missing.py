@@ -16,6 +16,8 @@ class MissingPackagesPlugin:
     def __init__(self, iface, missing: list[str], help_url: str):
         self.iface = iface
         self.dock = None
+        self.button = None
+        self.message_widget = None
         self.message = tr(
             "Weather Forecast needs extra Python packages, missing or too old: {packages}. Install or "
             'upgrade them with the qpip plugin or with pip, see <a href="{url}">the installation guide</a>.'
@@ -27,16 +29,21 @@ class MissingPackagesPlugin:
         self.button = QPushButton(tr("Show requirements"))
         self.button.clicked.connect(self._show_requirements)
         widget.layout().addWidget(self.button)
+        self.message_widget = widget
         self.iface.messageBar().pushWidget(widget, Qgis.MessageLevel.Warning, 0)
 
     def _show_requirements(self) -> None:
         if self.dock is None:
             self.dock = QgsDockWidget(tr("Weather forecast requirements"))
+            self.dock.setObjectName("WxForecastRequirementsDock")
             self.dock.setWidget(ChecksWidget(run_all()))
             self.iface.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock)
         self.dock.show()
 
     def unload(self) -> None:
+        if self.message_widget is not None:
+            self.iface.messageBar().popWidget(self.message_widget)
+            self.message_widget = None
         if self.dock is not None:
             self.iface.removeDockWidget(self.dock)
             self.dock.deleteLater()

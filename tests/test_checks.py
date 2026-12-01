@@ -2,6 +2,8 @@ import importlib.metadata
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 PLUGIN = Path(__file__).parents[1] / "qgis" / "wxforecast_qgis"
 spec = importlib.util.spec_from_file_location("checks", PLUGIN / "checks.py")
 checks = importlib.util.module_from_spec(spec)
@@ -17,8 +19,8 @@ def test_parse_version():
 
 def test_requirements(tmp_path):
     path = tmp_path / "requirements.txt"
-    path.write_text("icechunk>=2.3\n# comment\n\nzarr >= 3.1\n")
-    assert checks.requirements(path) == [("icechunk", "2.3"), ("zarr", "3.1")]
+    path.write_text("icechunk>=2.3\n# comment\n\nzarr >= 3.1\nsomepkg\n")
+    assert checks.requirements(path) == [("icechunk", "2.3"), ("zarr", "3.1"), ("somepkg", "")]
     assert [name for name, _ in checks.requirements()] == ["icechunk", "zarr", "pmtiles"]
 
 
@@ -34,7 +36,7 @@ def test_package_checks():
     spec_of = lambda name: object() if name == "vendored" else None  # noqa: E731
     assert checks.package_checks(reqs, version_of, spec_of) == [
         checks.Check("icechunk", True, "2.4.0", None),
-        checks.Check("zarr", False, "2.18.0", "too_old"),
+        checks.Check("zarr", False, "2.18.0, needs >= 3.1", "too_old"),
         checks.Check("pmtiles", False, "", "missing"),
         checks.Check("vendored", True, "unknown version", None),
     ]
@@ -55,6 +57,13 @@ def test_gdal_check():
         raise ImportError("No module named 'osgeo'")
 
     assert checks.gdal_check(no_osgeo).problem == "gdal"
+
+
+def test_probe_gdal_fails_on_nonzero_write():
+    pytest.importorskip("osgeo")
+    assert checks._probe_gdal(lambda band, array: 0).startswith("osgeo")
+    with pytest.raises(RuntimeError, match="osgeo"):
+        checks._probe_gdal(lambda band, array: 3)
 
 
 def test_report():

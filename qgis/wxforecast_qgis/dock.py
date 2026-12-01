@@ -239,6 +239,7 @@ class ForecastDock(QgsDockWidget):
 
     def _load_catalog(self) -> None:
         self._set_ready(False)
+        self.settings.model_combo.setEnabled(False)
         self.reload_button.setEnabled(False)
         self.status.setText(tr("Loading catalog..."))
         self.catalog_task = QgsTask.fromFunction(tr("Load weather forecast catalog"), _load_models)

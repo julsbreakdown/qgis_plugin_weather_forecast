@@ -182,8 +182,14 @@ def effective_locale(setting: str, qgis_locale: str) -> str:
     return setting or qgis_locale
 
 
-def tr(text: str) -> str:
-    from qgis.core import QgsApplication, QgsSettings
+_locale: str | None = None
 
-    setting = QgsSettings().value(LANGUAGE_SETTING, "", type=str)
-    return translate(text, effective_locale(setting, QgsApplication.locale()))
+
+def tr(text: str) -> str:
+    global _locale
+    if _locale is None:
+        from qgis.core import QgsApplication, QgsSettings
+
+        setting = QgsSettings().value(LANGUAGE_SETTING, "", type=str)
+        _locale = effective_locale(setting, QgsApplication.locale())
+    return translate(text, _locale)

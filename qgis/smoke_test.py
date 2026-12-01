@@ -228,7 +228,6 @@ dock.reload_button.click()
 wait(lambda: dock.catalog_task is None)
 assert reloads == [1] and dock.model_combo.count() == 1, "reload clears the library catalog cache"
 assert [dock.tabs.tabText(i) for i in range(dock.tabs.count())] == ["Forecast", "Settings"]
-rows = dock.settings.checks_widget
 assert dock.tabs.currentIndex() == 0, "all checks pass in the smoke environment"
 assert dock.styles_widget is dock.settings.styles_widget
 other_model = wxforecast.catalog.Model(
@@ -669,9 +668,12 @@ iface.removeDockWidget = docks.remove
 standin = MissingPackagesPlugin(iface, ["zarr"], wxforecast_qgis.HELP_URL)
 standin.initGui()
 standin.button.click()
+standin_widget = standin.message_widget
+assert bar.currentItem() is standin_widget
 assert len(docks) == 1 and docks[0].findChild(settings_tab.ChecksWidget) is not None
 standin.unload()
 assert docks == []
+assert standin.message_widget is None and bar.currentItem() is not standin_widget, "unload pops the message"
 
 app.exitQgis()
 print("OK")
