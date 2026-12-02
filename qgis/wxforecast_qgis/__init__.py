@@ -1,9 +1,9 @@
 import os
 import sys
-from importlib.util import find_spec
 from pathlib import Path
 
-REQUIRED = ("icechunk", "zarr", "pmtiles")
+from .checks import package_checks, requirements
+
 HELP_URL = "https://github.com/julsbreakdown/qgis_plugin_weather_forecast/blob/master/qgis/README.md#install"
 
 
@@ -23,7 +23,7 @@ sys.path.extend([path for path in _library_paths() if path not in sys.path])
 
 
 def missing_packages() -> list[str]:
-    return [name for name in REQUIRED if find_spec(name) is None]
+    return [check.name for check in package_checks(requirements()) if not check.ok]
 
 
 def classFactory(iface):

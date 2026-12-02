@@ -12,7 +12,7 @@ from qgis.core import (
     QgsReferencedRectangle,
     QgsTask,
 )
-from qgis.gui import QgsDockWidget, QgsExtentWidget, QgsFileWidget
+from qgis.gui import QgsDockWidget, QgsExtentWidget
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import (
@@ -24,17 +24,18 @@ from qgis.PyQt.QtWidgets import (
     QLabel,
     QPushButton,
     QSpinBox,
-    QToolButton,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
 import wxforecast
 
-from . import indicators
+from . import checks, indicators
 from .i18n import tr
 from .icons import kind_icon
 from .processing_provider import DEFAULT_MODEL, MAX_DAYS, MAX_EVERY_HOURS, MAX_LEAD_HOURS
+from .settings_tab import SettingsTab, default_model
 from .style import save_styles_path, styles_path, variable_kind
 
 TAG = "Weather Forecast"
@@ -118,17 +119,6 @@ class ForecastDock(QgsDockWidget):
         self.reload_button = QPushButton(tr("Reload catalog"))
         self.status = QLabel()
         self.status.setWordWrap(True)
-        self.styles_widget = QgsFileWidget()
-        self.styles_widget.setFilter("Styles (*.toml)")
-        self.styles_widget.setFilePath(styles_path() or "")
-        self.styles_widget.setToolTip(tr("Style override file (TOML); empty: the library defaults"))
-        self.styles_button = QToolButton()
-        self.styles_button.setIcon(QgsApplication.getThemeIcon("mActionRefresh.svg"))
-        self.styles_button.setToolTip(tr("Reload styles and restyle the forecast layers"))
-        styles_row = QHBoxLayout()
-        styles_row.addWidget(self.styles_widget)
-        styles_row.addWidget(self.styles_button)
-
         self.form = form = QFormLayout()
         form.addRow(tr("Model"), self.model_combo)
         form.addRow(tr("Variable"), self.variable_combo)
@@ -145,18 +135,25 @@ class ForecastDock(QgsDockWidget):
         form.addRow(self.single_box)
         form.addRow(self.range_box)
         form.addRow(tr("Extent"), self.extent_widget)
-        form.addRow(tr("Styles"), styles_row)
         buttons = QHBoxLayout()
         buttons.addWidget(self.reload_button)
         buttons.addWidget(self.fetch_button)
 
-        body = QWidget()
-        layout = QVBoxLayout(body)
+        forecast_tab = QWidget()
+        layout = QVBoxLayout(forecast_tab)
         layout.addLayout(form)
         layout.addLayout(buttons)
         layout.addWidget(self.status)
         layout.addStretch()
-        self.setWidget(body)
+        checks_found = checks.run_all()
+        self.settings = SettingsTab(checks_found)
+        self.styles_widget = self.settings.styles_widget
+        self.styles_widget.setFilePath(styles_path() or "")
+        self.styles_button = self.settings.styles_button
+        self.tabs = QTabWidget()
+        self.tabs.addTab(forecast_tab, tr("Forecast"))
+        self.tabs.addTab(self.settings, tr("Settings"))
+        self.setWidget(self.tabs)
 
         self.model_combo.currentIndexChanged.connect(self._fill_variables)
         self.variable_combo.currentIndexChanged.connect(self._sync_flow_option)
@@ -164,10 +161,22 @@ class ForecastDock(QgsDockWidget):
         self.time_combo.currentIndexChanged.connect(self._sync_time_mode)
         self.days_spin.valueChanged.connect(self._sync_days_suffix)
         self.reload_button.clicked.connect(self._reload_catalog)
+        self.settings.default_model_changed.connect(self._select_model)
         self.styles_widget.fileChanged.connect(self.reload_styles)
         self.styles_button.clicked.connect(self.reload_styles)
 
         self._load_catalog()
+        failed = [check.name for check in checks_found if not check.ok]
+        if failed:
+            self.tabs.setCurrentWidget(self.settings)
+            self._report(
+                tr("Requirements not met: {names}. See the Settings tab.").format(names=", ".join(failed))
+            )
+
+    def _select_model(self, model_id: str) -> None:
+        index = self.model_combo.findData(model_id)
+        if index >= 0:
+            self.model_combo.setCurrentIndex(index)
 
     def _report(self, message: str, details: str = "", level=Qgis.MessageLevel.Critical) -> None:
         self.iface.messageBar().pushMessage(TAG, message, level=level, duration=10)
@@ -230,6 +239,7 @@ class ForecastDock(QgsDockWidget):
 
     def _load_catalog(self) -> None:
         self._set_ready(False)
+        self.settings.model_combo.setEnabled(False)
         self.reload_button.setEnabled(False)
         self.status.setText(tr("Loading catalog..."))
         self.catalog_task = QgsTask.fromFunction(tr("Load weather forecast catalog"), _load_models)
@@ -249,8 +259,15 @@ class ForecastDock(QgsDockWidget):
         self.model_combo.clear()
         for model_id, model in self.models.items():
             self.model_combo.addItem(model.title or model_id, model_id)
-        self.model_combo.setCurrentIndex(max(self.model_combo.findData(DEFAULT_MODEL), 0))
+        index = self.model_combo.findData(default_model(DEFAULT_MODEL))
+        if index < 0:
+            index = max(self.model_combo.findData(DEFAULT_MODEL), 0)
+        self.model_combo.setCurrentIndex(index)
         self.model_combo.blockSignals(False)
+        self.settings.set_models(
+            {model_id: model.title or model_id for model_id, model in self.models.items()},
+            DEFAULT_MODEL,
+        )
         self._fill_variables()
         self._set_ready(bool(self.models))
         self.status.setText(

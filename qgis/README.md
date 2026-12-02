@@ -2,7 +2,7 @@
 
 Weather forecast maps in QGIS: one map at a time, or a time range played with the Temporal Controller.
 Uses the `wxforecast` library of this project. QGIS 3.40 or later (tested on 4.2). English and French,
-following the QGIS language.
+following the QGIS language or the Language setting.
 
 ## Install
 
@@ -27,7 +27,8 @@ Without qpip, install them yourself with the Python QGIS uses, then restart QGIS
 - macOS: `/Applications/QGIS.app/Contents/MacOS/bin/python3 -m pip install --user icechunk zarr pmtiles`
   (adjust the app name, e.g. `QGIS-LTR.app`)
 
-Until they are installed, the plugin only shows a message saying what is missing.
+Until they are installed (or if one is too old), the plugin only shows a message saying what is missing,
+with a **Show requirements** button that opens the checks.
 
 Development: link the checkout instead; the plugin then uses the project venv and `src/`:
 
@@ -66,8 +67,17 @@ do not show square pixels; off shows the model's grid. Flags and variables with 
 Processing: `SMOOTH`.
 
 Colours come from the library styles (`src/wxforecast/styles.toml`), so a layer looks like its PMTiles.
-**Styles** picks an override TOML file and restyles the project's forecast layers. Clouds, rain and snow
-are transparent at 0, so the map shows through.
+The **Settings** tab's **Styles** picks an override TOML file and restyles the project's forecast layers.
+Clouds, rain and snow are transparent at 0, so the map shows through.
+
+The **Settings** tab also holds:
+
+- **Default model**: selected when the catalog loads; choosing it also switches the Forecast tab.
+- **Language**: Auto (QGIS language), English or Français; applies after a plugin reload or a QGIS restart.
+- **Requirements**: one row each for `icechunk`, `zarr`, `pmtiles` and a GDAL `WriteArray` test, with a hint
+  when one fails. **Copy report** puts the checks and the environment (QGIS, Python, GDAL, Qt, qpip,
+  wxforecast location) on the
+  clipboard, for a bug report. If a check fails when the panel opens, it starts on this tab.
 
 Layers and groups are tagged with their variable (custom properties `wxforecast/*`, saved in the project)
 and show their kind icon in the Layers panel. Errors go to the message bar and the **Weather Forecast** log
@@ -96,3 +106,40 @@ Headless and offline (catalog and reads faked):
 ```sh
 QT_QPA_PLATFORM=offscreen PYTHONPATH=/usr/share/qgis/python python3 qgis/smoke_test.py
 ```
+
+## Troubleshooting
+
+### `RuntimeError: Unhandled version of GDALRasterIOExtraArg`
+
+Every fetch fails on `band.WriteArray`. The GDAL Python bindings (`python3-gdal`) are newer than the
+`libgdal` QGIS was built against, so both libraries end up loaded in QGIS and the bindings call the
+older one. A common cause on Ubuntu is installing PostGIS from apt.postgresql.org (PGDG), which pulls
+`python3-gdal`, `gdal-bin`, `gdal-plugins` and `gdal-data` to its newer GDAL while QGIS stays on
+Ubuntu's.
+
+Check in the Settings tab (GDAL row), or from the QGIS Python console:
+
+```python
+from osgeo import gdal
+import numpy
+
+gdal.GetDriverByName("MEM").Create("", 4, 4, 1, gdal.GDT_Float32).GetRasterBand(1).WriteArray(
+    numpy.zeros((4, 4), numpy.float32)
+)
+```
+
+Fix: put those packages back on the version QGIS links (`ldd /usr/bin/qgis | grep gdal`), pin them,
+and restart QGIS (a plugin reload is not enough). Example for Ubuntu 26.04 with QGIS on GDAL 3.12.2:
+
+```sh
+sudo apt install --allow-downgrades python3-gdal=3.12.2+dfsg-1build2 gdal-bin=3.12.2+dfsg-1build2 \
+  gdal-plugins=3.12.2+dfsg-1build2 gdal-data=3.12.2+dfsg-1build2
+
+sudo tee /etc/apt/preferences.d/gdal-ubuntu <<'PIN'
+Package: python3-gdal gdal-bin gdal-plugins gdal-data
+Pin: release o=apt.postgresql.org
+Pin-Priority: -1
+PIN
+```
+
+PostGIS keeps working: it uses its own `libgdal` package, which can sit alongside QGIS's.

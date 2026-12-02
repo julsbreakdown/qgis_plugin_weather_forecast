@@ -1,9 +1,14 @@
+LANGUAGE_SETTING = "wxforecast/language"
+
 FRENCH = {
-    "Weather Forecast needs extra Python packages: {packages}. Install them with the qpip plugin "
-    'or with pip, see <a href="{url}">the installation guide</a>.': (
-        "Weather Forecast a besoin de paquets Python supplémentaires : {packages}. Installez-les avec "
-        "l'extension qpip ou avec pip, voir <a href=\"{url}\">le guide d'installation</a>."
+    "Weather Forecast needs extra Python packages, missing or too old: {packages}. Install or "
+    'upgrade them with the qpip plugin or with pip, see <a href="{url}">the installation guide</a>.': (
+        "Weather Forecast a besoin de paquets Python supplémentaires, absents ou trop anciens : "
+        "{packages}. Installez-les ou mettez-les à jour avec l'extension qpip ou avec pip, voir "
+        '<a href="{url}">le guide d\'installation</a>.'
     ),
+    "Show requirements": "Afficher les prérequis",
+    "Weather forecast requirements": "Prérequis des prévisions météo",
     "&Weather Forecast": "&Prévisions météo",
     "Weather forecast": "Prévisions météo",
     "{variable}: calculated from {components}": "{variable} : calculée à partir de {components}",
@@ -148,6 +153,23 @@ FRENCH = {
         "Environ {count} tuiles par échéance ; la limite porte sur toutes les échéances, "
         "vérifiée après la récupération"
     ),
+    "Settings": "Paramètres",
+    "Requirements not met: {names}. See the Settings tab.": (
+        "Prérequis non satisfaits : {names}. Voir l'onglet Paramètres."
+    ),
+    "Install or upgrade it with the qpip plugin or with pip.": (
+        "Installez-le ou mettez-le à jour avec l'extension qpip ou avec pip."
+    ),
+    'See <a href="{url}">the troubleshooting guide</a>.': ('Voir <a href="{url}">le guide de dépannage</a>.'),
+    "Copy report": "Copier le rapport",
+    "Model selected when the catalog loads": "Modèle sélectionné au chargement du catalogue",
+    "Auto (QGIS language)": "Auto (langue de QGIS)",
+    "Applies after a plugin reload or a QGIS restart": (
+        "S'applique après un rechargement de l'extension ou un redémarrage de QGIS"
+    ),
+    "Default model": "Modèle par défaut",
+    "Language": "Langue",
+    "Requirements": "Prérequis",
     "Wrote {path}": "Écrit : {path}",
 }
 
@@ -156,7 +178,18 @@ def translate(text: str, locale: str) -> str:
     return FRENCH.get(text, text) if locale.startswith("fr") else text
 
 
-def tr(text: str) -> str:
-    from qgis.core import QgsApplication
+def effective_locale(setting: str, qgis_locale: str) -> str:
+    return setting or qgis_locale
 
-    return translate(text, QgsApplication.locale())
+
+_locale: str | None = None
+
+
+def tr(text: str) -> str:
+    global _locale
+    if _locale is None:
+        from qgis.core import QgsApplication, QgsSettings
+
+        setting = QgsSettings().value(LANGUAGE_SETTING, "", type=str)
+        _locale = effective_locale(setting, QgsApplication.locale())
+    return translate(text, _locale)

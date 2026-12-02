@@ -5,6 +5,7 @@ Uses the real wxforecast library; only the catalog and the network read are fake
 """
 
 import json
+import os
 import sys
 import tempfile
 import time
@@ -24,6 +25,7 @@ from qgis.core import (
     QgsProcessingUtils,
     QgsRasterLayer,
     QgsRectangle,
+    QgsSettings,
     QgsSymbolLayer,
     QgsVectorLayer,
 )
@@ -33,12 +35,13 @@ from qgis.PyQt.QtGui import QColor
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.append("/usr/share/qgis/python/plugins")
 
+os.environ["QGIS_CUSTOM_CONFIG_PATH"] = tempfile.mkdtemp(prefix="wxforecast_smoke_config_")
 app = QgsApplication([], False)
 app.initQgis()
 QLocale.setDefault(QLocale("en"))
 
 import processing  # noqa: E402
-import wxforecast_qgis  # noqa: E402, F401  (puts the library on sys.path)
+import wxforecast_qgis  # noqa: E402  (puts the library on sys.path)
 from processing.core.Processing import Processing  # noqa: E402
 from wxforecast_qgis import indicators, temporal  # noqa: E402
 from wxforecast_qgis.extent import to_bbox  # noqa: E402
@@ -224,6 +227,48 @@ wxforecast.catalog.cache_clear = lambda: reloads.append(1)
 dock.reload_button.click()
 wait(lambda: dock.catalog_task is None)
 assert reloads == [1] and dock.model_combo.count() == 1, "reload clears the library catalog cache"
+assert [dock.tabs.tabText(i) for i in range(dock.tabs.count())] == ["Forecast", "Settings"]
+assert dock.tabs.currentIndex() == 0, "all checks pass in the smoke environment"
+assert dock.styles_widget is dock.settings.styles_widget
+other_model = wxforecast.catalog.Model(
+    "other", "Model O", "https://example.invalid", (), {"temperature_2m": variables["temperature_2m"]}
+)
+gfs_model = wxforecast.catalog.Model(
+    dock_module.DEFAULT_MODEL, "Model GFS", "https://example.invalid", (), variables
+)
+catalog = {"m": model, "other": other_model, gfs_model.id: gfs_model}
+wxforecast.list_models = lambda: list(catalog)
+wxforecast.model = lambda model_id: catalog[model_id]
+
+
+def reload_dock_catalog():
+    dock.reload_button.click()
+    wait(lambda: dock.catalog_task is None)
+
+
+reload_dock_catalog()
+assert dock.model_combo.currentData() == dock_module.DEFAULT_MODEL, "no saved model: the library default"
+QgsSettings().setValue("wxforecast/default_model", "gone_model")
+reload_dock_catalog()
+assert dock.model_combo.currentData() == dock_module.DEFAULT_MODEL, "an unknown saved model falls back"
+assert dock.settings.model_combo.currentData() == dock_module.DEFAULT_MODEL
+dock.settings.model_combo.setCurrentIndex(dock.settings.model_combo.findData("other"))
+assert QgsSettings().value("wxforecast/default_model") == "other"
+assert dock.model_combo.currentData() == "other", "the Forecast tab follows the Settings tab"
+assert dock.variable_combo.count() == 1, "variables are refilled for the new model"
+dock.settings.model_combo.setCurrentIndex(dock.settings.model_combo.findData("m"))
+assert dock.model_combo.currentData() == "m" and dock.variable_combo.count() > 1
+reload_dock_catalog()
+assert dock.model_combo.currentData() == "m", "the saved model is selected at load"
+catalog = {"m": model}
+reload_dock_catalog()
+assert dock.model_combo.currentText() == "Model M", dock.status.text()
+from wxforecast_qgis import settings_tab  # noqa: E402
+
+failing = settings_tab.SettingsTab([settings_tab.Check("zarr", False, "2.18.0", "too_old")])
+assert "2.18.0" in " ".join(label.text() for label in failing.findChildren(settings_tab.QLabel))
+failing.checks_widget.copy_button.click()
+assert "ERROR zarr" in QgsApplication.clipboard().text()
 
 
 def run_dock_fetch():
@@ -614,6 +659,21 @@ dock.unload()
 
 project.addMapLayer(QgsVectorLayer("Point?crs=EPSG:4326", "basemap", "memory"))
 assert not dock_module.ForecastDock(iface).extent_widget.outputExtent().isNull(), "defaults to the canvas"
+
+from wxforecast_qgis.missing import MissingPackagesPlugin  # noqa: E402
+
+docks = []
+iface.addDockWidget = lambda area, widget: docks.append(widget)
+iface.removeDockWidget = docks.remove
+standin = MissingPackagesPlugin(iface, ["zarr"], wxforecast_qgis.HELP_URL)
+standin.initGui()
+standin.button.click()
+standin_widget = standin.message_widget
+assert bar.currentItem() is standin_widget
+assert len(docks) == 1 and docks[0].findChild(settings_tab.ChecksWidget) is not None
+standin.unload()
+assert docks == []
+assert standin.message_widget is None and bar.currentItem() is not standin_widget, "unload pops the message"
 
 app.exitQgis()
 print("OK")
